@@ -1,0 +1,31 @@
+name: lab
+on:
+  push:
+    branches: ["lab/**"]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        code: [fix, rc]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 3
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.20"
+          cache: false
+      - if: matrix.code == 'rc'
+        run: git checkout HEAD~2 -- cryptor/crypto.go && git status --short
+      - run: |
+          go version; test -z "$(gofmt -l cryptor/crypto.go cryptor/crypto_test.go)" && go vet ./cryptor && echo "gofmt and vet are clean"
+      - run: |
+          go test ./cryptor -race -count=1 -v -run 'Keeps|Des|Aes' 2>&1 | grep -E "^ *---|^(ok|FAIL)|DATA RACE"
+      - if: always()
+        run: |
+          go test ./... -count=1 2>&1 | grep -E "^ *--- FAIL|^(ok|FAIL|panic)" | grep -vE "^ok" ; go test ./... -count=1 2>&1 | grep -cE "^ok"
